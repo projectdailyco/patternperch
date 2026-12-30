@@ -9,6 +9,16 @@ tap a big row counter, get a repeat reminder — fully offline, no account,
 no ads, **US$7.99 one-time buyout** (planned; paywall is a placeholder,
 no real IAP wired). Free tier: 1 project.
 
+**Differentiation layer — stitch decoder （針法解碼）:** paste one pattern
+line (e.g. `k2, *p2, k2; rep from * 3 times, (k2tog, yo) x4`), tap each
+abbreviation chip for its Traditional Chinese + plain-English meaning,
+see repeats expanded, and check stitches consumed → produced for the line
+against the pattern's stated total. US/UK crochet terminology differences
+(dc/sc/tr/hdc) are flagged in orange; unknown abbreviations are flagged
+red with 「以織圖 key 為準」. Aimed at Chinese-speaking knitters/crocheters
+working from English patterns — the gap US$4.99–7.99 buyout competitors
+(KnitCounter, RowCraft) don't serve. Dictionary is local, no AI/network.
+
 ## Evidence (2026-12-30 research)
 - knitCompanion: ~7,000 ratings, pattern marking behind **US$29.99/year**.
 - My Row Counter: ~4,100 ratings, free version has ads, Premium is a subscription.
@@ -29,6 +39,15 @@ no real IAP wired). Free tier: 1 project.
 - Yarn and needle/hook notes per project, autosaved.
 - Free-1-project gate UI with US$7.99 buyout paywall placeholder
   (includes a clearly-labelled prototype unlock for testing).
+- Stitch decoder (`Decoder.swift`): local dictionary of ~50 common
+  knit/crochet abbreviations (k, p, sc, dc, hdc, tr, sl st, ch, inc, dec,
+  k2tog, ssk, yo, m1, bo, co, rep, pm, sm, RS, WS, cables c4f/c6b, …)
+  with zh-TW + English meanings and per-stitch consume/produce counts.
+  Tokenizes a pasted line, expands `(k2, p2) x4`, `[…] 3 times` and
+  `*…; rep from * N times` repeats, handles `sc in next 3 sts`, computes
+  stitches in/out and net change, checks a trailing `(48 sts)` total,
+  warns on US/UK crochet differences, flags unknowns. Last line is kept
+  per project (UserDefaults).
 
 ## Limits / not done
 - Prototype: not compile-verified beyond `swiftc -parse` syntax check locally;
@@ -38,4 +57,8 @@ no real IAP wired). Free tier: 1 project.
   symbol marking, no annotation. Highlight band is full-width, fixed height.
 - No Ravelry sync, no pattern library/content, no multiple counters per project
   (single row counter + repeat interval only), no iCloud sync/backup.
+- Decoder limits: one line at a time, no OCR/PDF text extraction (paste or
+  type the line), no chart-symbol decoding, designer-specific abbreviations
+  are flagged unknown rather than guessed; stitch math is approximate where
+  a term's count varies (shell/cluster/picot) or repeats run "to end".
 - Deleting a project deletes its copied PDF; original file untouched.

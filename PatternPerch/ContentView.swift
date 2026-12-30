@@ -111,6 +111,9 @@ struct ProjectDetailView: View {
                 pdfSection
                 counterSection
                 repeatSection
+                Divider()
+                StitchDecoderView(projectID: project.id)
+                Divider()
                 notesSection
             }
             .padding()
