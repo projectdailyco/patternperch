@@ -290,6 +290,15 @@ enum StitchDecoder {
         return DecodedLine(tokens: tokens, expansionNotes: notes, expectedTotal: expectedTotal)
     }
 
+    /// Decode a single tapped word (from the PDF) into one token.
+    static func decodeWord(_ word: String) -> DecodedToken {
+        let cleaned = word.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let token = decode(cleaned).tokens.first(where: { !$0.isStructural }) {
+            return token
+        }
+        return DecodedToken(id: "tap-\(cleaned)", raw: cleaned, term: nil, count: 1, isStructural: false)
+    }
+
     // MARK: Repeat expansion: (k2, p2) x4 · [k1, yo] 3 times · *p2, k2; rep from * 3 times
 
     private static func expandRepeats(_ input: String, notes: inout [String]) -> String {
@@ -517,74 +526,137 @@ enum StitchDecoder {
 
 // MARK: - UI
 
+/// Sheet shown when a token chip or a word on the PDF is tapped.
+struct DecoderSheetItem: Identifiable {
+    let id = UUID()
+    let token: DecodedToken
+    let line: String?
+}
+
+struct TokenExplanationView: View {
+    let token: DecodedToken
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let term = token.term {
+                Text("\(token.raw) — \(term.zhTW)")
+                    .font(.title3.bold())
+                Text(term.english)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text(term.detail)
+                    .font(.body)
+                Label(term.stitchChangeText + (token.count > 1 ? "；這次共做 \(token.count) 次" : ""),
+                      systemImage: "number")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                if let warning = term.usUkWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.orange)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                }
+            } else if token.isStructural {
+                Text("\(token.raw) — 指示用語").font(.title3.bold())
+                Text("這是織圖的指示詞（位置／順序），本身不是針法，不改變針數。")
+            } else {
+                Text("\(token.raw) — 未知縮寫").font(.title3.bold()).foregroundStyle(.red)
+                Text("字典裡沒有這個縮寫，可能是設計師自創的針法。以織圖 key 為準：查織圖開頭的 Abbreviations／Key 說明表。")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct DecoderSheetView: View {
+    let item: DecoderSheetItem
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    TokenExplanationView(token: item.token)
+                    if let line = item.line, !line.isEmpty {
+                        Divider()
+                        Text("所在行").font(.headline)
+                        Text(line).font(.body.monospaced()).textSelection(.enabled)
+                        let decoded = StitchDecoder.decode(line)
+                        if !decoded.knownTokens.isEmpty {
+                            Text("整行針數：用掉 \(decoded.totalConsumes) → 留下 \(decoded.totalProduces)（淨 \(decoded.netChange >= 0 ? "+" : "")\(decoded.netChange)）"
+                                 + (decoded.hasUnknownCounts ? "，含未知針法僅供參考" : ""))
+                                .font(.subheadline.bold())
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .navigationTitle("針法解碼")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 struct StitchDecoderView: View {
-    let projectID: UUID
-    @State private var line: String = ""
-    @State private var terminology: CrochetTerminology = .us
+    @Binding var line: String
+    @Binding var terminology: CrochetTerminology
+    var onSelectToken: (DecodedToken) -> Void
     @State private var selectedTokenID: String?
 
     private var decoded: DecodedLine { StitchDecoder.decode(line) }
-    private var selectedToken: DecodedToken? {
-        decoded.tokens.first { $0.id == selectedTokenID }
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("針法解碼 Stitch decoder").font(.headline)
+                Label("針法解碼", systemImage: "text.magnifyingglass").font(.headline)
                 Spacer()
-                Picker("Crochet terms", selection: $terminology) {
+                Picker("鉤針用語", selection: $terminology) {
                     ForEach(CrochetTerminology.allCases) { term in
                         Text(term.rawValue).tag(term)
                     }
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 110)
+                .accessibilityLabel("鉤針美式或英式用語")
             }
-            Text("貼上織圖的一行，點每個縮寫看意思。例：k2, *p2, k2; rep from * 3 times, (k2tog, yo) x4")
+            Text("點 PDF 上的縮寫，或貼上一行到這裡，點每個標籤看中文解釋。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-
-            TextField("Pattern line, e.g. Row 12 (RS): k2, (p2, k2) x4, ssk",
+            TextField("例：Row 2 (RS): k2, (p2, k2) x4, ssk",
                       text: $line, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
-                .onChange(of: line) {
-                    selectedTokenID = nil
-                    UserDefaults.standard.set(line, forKey: storageKey)
-                }
+                .accessibilityLabel("要解碼的織圖行")
+                .onChange(of: line) { selectedTokenID = nil }
 
             if !line.trimmingCharacters(in: .whitespaces).isEmpty {
                 chipFlow
                 summary
-                if let token = selectedToken {
-                    explanation(for: token)
-                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onAppear {
-            if line.isEmpty {
-                line = UserDefaults.standard.string(forKey: storageKey) ?? ""
-            }
-        }
     }
-
-    private var storageKey: String { "decoderLine-\(projectID.uuidString)" }
 
     private var chipFlow: some View {
         FlowLayout(spacing: 6) {
             ForEach(decoded.tokens) { token in
                 Button {
                     selectedTokenID = token.id
+                    onSelectToken(token)
                 } label: {
                     Text(token.count > 1 && token.term != nil
                          && !(token.raw.last?.isNumber ?? false)
                          ? "\(token.raw) ×\(token.count)" : token.raw)
-                        .font(.subheadline.monospaced())
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .font(.body.monospaced())
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
                         .background(chipColor(token), in: Capsule())
                         .foregroundStyle(token.isStructural ? .secondary : .primary)
                         .overlay(
@@ -593,6 +665,8 @@ struct StitchDecoderView: View {
                                 lineWidth: 2))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("\(token.raw)，\(token.term?.zhTW ?? (token.isStructural ? "指示用語" : "未知縮寫"))")
+                .accessibilityHint("點開看解釋")
             }
         }
     }
@@ -600,8 +674,8 @@ struct StitchDecoderView: View {
     private func chipColor(_ token: DecodedToken) -> Color {
         if token.isUnknown { return Color.red.opacity(0.18) }
         if token.isStructural { return Color(.tertiarySystemFill) }
-        if token.term?.usUkWarning != nil { return Color.orange.opacity(0.22) }
-        return Color.accentColor.opacity(0.15)
+        if token.term?.usUkWarning != nil { return Color.orange.opacity(0.25) }
+        return Color.accentColor.opacity(0.16)
     }
 
     @ViewBuilder
@@ -626,7 +700,7 @@ struct StitchDecoderView: View {
                 Text(note).font(.caption).foregroundStyle(.secondary)
             }
             if !result.unknownTokens.isEmpty {
-                Text("未知縮寫：\(result.unknownTokens.map { $0.raw }.joined(separator: ", ")) — 以織圖 key 為準（織圖開頭的針法說明表）。")
+                Text("未知縮寫：\(result.unknownTokens.map { $0.raw }.joined(separator: ", ")) — 以織圖 key 為準。")
                     .font(.caption)
                     .foregroundStyle(.red)
             }
@@ -636,44 +710,6 @@ struct StitchDecoderView: View {
                     .foregroundStyle(.orange)
             }
         }
-    }
-
-    @ViewBuilder
-    private func explanation(for token: DecodedToken) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let term = token.term {
-                Text("\(term.abbr) — \(term.zhTW)")
-                    .font(.headline)
-                Text(term.english)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Text(term.detail)
-                    .font(.subheadline)
-                Text(term.stitchChangeText
-                     + (token.count > 1 ? "；這行共做 \(token.count) 次" : ""))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if let warning = term.usUkWarning {
-                    Text(warning)
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-            } else if token.isStructural {
-                Text("\(token.raw) — 指示用語")
-                    .font(.headline)
-                Text("這是織圖的指示詞（位置／順序），本身不是針法，不改變針數。")
-                    .font(.subheadline)
-            } else {
-                Text("\(token.raw) — 未知縮寫")
-                    .font(.headline)
-                    .foregroundStyle(.red)
-                Text("字典裡沒有這個縮寫，可能是設計師自創的針法。以織圖 key 為準：查織圖開頭的 Abbreviations／Key 說明表。")
-                    .font(.subheadline)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
     }
 }
 

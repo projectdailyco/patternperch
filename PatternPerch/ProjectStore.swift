@@ -3,13 +3,9 @@ import Foundation
 @MainActor
 final class ProjectStore: ObservableObject {
     @Published var projects: [KnitProject] = []
-    /// Prototype-only flag so the free-tier gate can be tested.
-    /// Real build: replace with StoreKit 2 non-consumable entitlement check.
-    @Published var prototypeUnlocked: Bool {
-        didSet { UserDefaults.standard.set(prototypeUnlocked, forKey: "prototypeUnlocked") }
-    }
 
     static let freeProjectLimit = 1
+    private static let seededKey = "sampleProjectSeeded.v1"
 
     private var documentsURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -18,12 +14,15 @@ final class ProjectStore: ObservableObject {
     private var patternsURL: URL { documentsURL.appendingPathComponent("Patterns", isDirectory: true) }
 
     init() {
-        prototypeUnlocked = UserDefaults.standard.bool(forKey: "prototypeUnlocked")
         load()
+        seedSampleIfNeeded()
     }
 
-    var canAddProject: Bool {
-        prototypeUnlocked || projects.count < Self.freeProjectLimit
+    /// Own (non-sample) projects count against the free limit.
+    var ownProjectCount: Int { projects.filter { !$0.isSample }.count }
+
+    func canAddProject(isPro: Bool) -> Bool {
+        isPro || ownProjectCount < Self.freeProjectLimit
     }
 
     func pdfURL(for project: KnitProject) -> URL? {
@@ -33,7 +32,8 @@ final class ProjectStore: ObservableObject {
 
     @discardableResult
     func addProject(name: String) -> KnitProject {
-        let project = KnitProject(name: name.isEmpty ? "Untitled project" : name)
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let project = KnitProject(name: trimmed.isEmpty ? "Untitled project" : trimmed)
         projects.insert(project, at: 0)
         save()
         return project
@@ -74,14 +74,104 @@ final class ProjectStore: ObservableObject {
         }
     }
 
+    // MARK: - Export / import (JSON, PDF embedded as base64)
+
+    func exportData(for project: KnitProject) throws -> Data {
+        var pdfBase64: String?
+        if let url = pdfURL(for: project), let data = try? Data(contentsOf: url) {
+            pdfBase64 = data.base64EncodedString()
+        }
+        let payload = ProjectExport(project: project, pdfBase64: pdfBase64)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return try encoder.encode(payload)
+    }
+
+    enum ImportError: LocalizedError {
+        case invalidFile
+        case needsPro
+        var errorDescription: String? {
+            switch self {
+            case .invalidFile: return "這不是 PatternPerch 匯出的專案檔。"
+            case .needsPro: return "免費版只能有 1 個自己的專案。解鎖 Pro 後可匯入更多。"
+            }
+        }
+    }
+
+    @discardableResult
+    func importProject(from data: Data, isPro: Bool) throws -> KnitProject {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let payload = try? decoder.decode(ProjectExport.self, from: data) else {
+            throw ImportError.invalidFile
+        }
+        var project = payload.project
+        project.isSample = false
+        guard canAddProject(isPro: isPro) else { throw ImportError.needsPro }
+        // Always mint a fresh identity so importing never clobbers an existing project.
+        project.id = UUID()
+        project.updatedAt = Date()
+        if let base64 = payload.pdfBase64, let pdfData = Data(base64Encoded: base64) {
+            try? FileManager.default.createDirectory(at: patternsURL, withIntermediateDirectories: true)
+            let fileName = "\(project.id.uuidString).pdf"
+            let destination = patternsURL.appendingPathComponent(fileName)
+            if (try? pdfData.write(to: destination, options: .atomic)) != nil {
+                project.pdfFileName = fileName
+            } else {
+                project.pdfFileName = nil
+            }
+        } else {
+            project.pdfFileName = nil
+        }
+        projects.insert(project, at: 0)
+        save()
+        return project
+    }
+
+    // MARK: - Sample seeding
+
+    private func seedSampleIfNeeded() {
+        guard !UserDefaults.standard.bool(forKey: Self.seededKey) else { return }
+        UserDefaults.standard.set(true, forKey: Self.seededKey)
+        guard !projects.contains(where: { $0.isSample }) else { return }
+        do {
+            try FileManager.default.createDirectory(at: patternsURL, withIntermediateDirectories: true)
+            let destination = patternsURL.appendingPathComponent(SamplePattern.fileName)
+            try SamplePattern.makePDFData().write(to: destination, options: .atomic)
+        } catch {
+            return
+        }
+        var sample = KnitProject(
+            name: SamplePattern.projectName,
+            pdfFileName: SamplePattern.fileName,
+            highlightY: 0.62,
+            rowCount: 2,
+            repeatEvery: 4,
+            yarnNotes: "範例線材：中粗毛線 100g",
+            needleNotes: "範例：5.0 mm 棒針 / 鉤針",
+            decoderLine: SamplePattern.firstLine,
+            isSample: true
+        )
+        sample.updatedAt = Date()
+        projects.append(sample)
+        save()
+    }
+
+    // MARK: - Persistence
+
     private func load() {
-        guard let data = try? Data(contentsOf: storeURL),
-              let decoded = try? JSONDecoder().decode([KnitProject].self, from: data) else { return }
-        projects = decoded
+        guard let data = try? Data(contentsOf: storeURL) else { return }
+        let decoder = JSONDecoder()
+        if let decoded = try? decoder.decode([KnitProject].self, from: data) {
+            projects = decoded
+        }
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(projects) else { return }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(projects) else { return }
         try? data.write(to: storeURL, options: .atomic)
     }
 }

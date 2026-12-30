@@ -1,0 +1,38 @@
+{
+  "identifier" : "PatternPerchLocal",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "7.99",
+      "familyShareable" : false,
+      "internalID" : "patternperch-pro-local",
+      "localizations" : [
+        {
+          "description" : "無限專案，一次買斷，沒有訂閱。",
+          "displayName" : "PatternPerch Pro",
+          "locale" : "zh_TW"
+        },
+        {
+          "description" : "Unlimited projects. One-time purchase, no subscription.",
+          "displayName" : "PatternPerch Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.projectdailyco.patternperch.pro",
+      "referenceName" : "PatternPerch Pro",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "PatternPerch",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_storeKitErrors" : [],
+    "_timeRate" : 1
+  },
+  "subscriptionGroups" : [],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

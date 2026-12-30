@@ -19,6 +19,7 @@ targets:
       path: PatternPerch/Info.plist
       properties:
         CFBundleDisplayName: PatternPerch
+        ITSAppUsesNonExemptEncryption: false
         UILaunchStoryboardName: ""
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
