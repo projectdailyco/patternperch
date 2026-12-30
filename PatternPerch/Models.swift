@@ -19,6 +19,10 @@ struct KnitProject: Identifiable, Codable, Equatable {
     var decoderLine: String = ""
     /// "US" or "UK" crochet terminology.
     var terminologyRaw: String = CrochetTerminology.us.rawValue
+    /// "日式記号" or "英文縮寫" — both systems supported, per project.
+    var patternSystemRaw: String = PatternSystem.japanese.rawValue
+    /// Japanese chart rows built cell by cell (symbol ids, bottom row first).
+    var chartRows: [[String]] = []
     /// Built-in sample project: does not count against the free-project limit.
     var isSample: Bool = false
     var createdAt: Date = Date()
@@ -27,6 +31,11 @@ struct KnitProject: Identifiable, Codable, Equatable {
     var terminology: CrochetTerminology {
         get { CrochetTerminology(rawValue: terminologyRaw) ?? .us }
         set { terminologyRaw = newValue.rawValue }
+    }
+
+    var patternSystem: PatternSystem {
+        get { PatternSystem(rawValue: patternSystemRaw) ?? .japanese }
+        set { patternSystemRaw = newValue.rawValue }
     }
 
     var isRepeatRow: Bool {
@@ -42,13 +51,15 @@ struct KnitProject: Identifiable, Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case id, name, pdfFileName, currentPage, highlightY, rowCount, repeatEvery
         case highlightLinkedToCounter, yarnNotes, needleNotes, decoderLine
+        case patternSystemRaw, chartRows
         case terminologyRaw, isSample, createdAt, updatedAt
     }
 
     init(id: UUID = UUID(), name: String, pdfFileName: String? = nil, currentPage: Int = 0,
          highlightY: Double = 0.25, rowCount: Int = 0, repeatEvery: Int = 0,
          highlightLinkedToCounter: Bool = false, yarnNotes: String = "", needleNotes: String = "",
-         decoderLine: String = "", terminologyRaw: String = CrochetTerminology.us.rawValue,
+         decoderLine: String = "", patternSystemRaw: String = PatternSystem.japanese.rawValue,
+         chartRows: [[String]] = [], terminologyRaw: String = CrochetTerminology.us.rawValue,
          isSample: Bool = false, createdAt: Date = Date(), updatedAt: Date = Date()) {
         self.id = id
         self.name = name
@@ -61,6 +72,8 @@ struct KnitProject: Identifiable, Codable, Equatable {
         self.yarnNotes = yarnNotes
         self.needleNotes = needleNotes
         self.decoderLine = decoderLine
+        self.patternSystemRaw = patternSystemRaw
+        self.chartRows = chartRows
         self.terminologyRaw = terminologyRaw
         self.isSample = isSample
         self.createdAt = createdAt
@@ -82,6 +95,8 @@ struct KnitProject: Identifiable, Codable, Equatable {
         yarnNotes = try c.decodeIfPresent(String.self, forKey: .yarnNotes) ?? ""
         needleNotes = try c.decodeIfPresent(String.self, forKey: .needleNotes) ?? ""
         decoderLine = try c.decodeIfPresent(String.self, forKey: .decoderLine) ?? ""
+        patternSystemRaw = try c.decodeIfPresent(String.self, forKey: .patternSystemRaw) ?? PatternSystem.japanese.rawValue
+        chartRows = try c.decodeIfPresent([[String]].self, forKey: .chartRows) ?? []
         terminologyRaw = try c.decodeIfPresent(String.self, forKey: .terminologyRaw) ?? CrochetTerminology.us.rawValue
         isSample = try c.decodeIfPresent(Bool.self, forKey: .isSample) ?? false
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()

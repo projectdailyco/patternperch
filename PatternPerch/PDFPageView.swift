@@ -75,7 +75,7 @@ struct PDFPageView: UIViewRepresentable {
     func updateUIView(_ container: ContainerView, context: Context) {
         let coordinator = context.coordinator
         coordinator.parent = self
-        let pdfView = coordinator.pdfView
+        guard let pdfView = coordinator.pdfView else { return }
         if pdfView.document !== document {
             pdfView.document = document
             coordinator.currentDocument = document

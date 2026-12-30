@@ -151,6 +151,7 @@ final class ProjectStore: ObservableObject {
             yarnNotes: "範例線材：中粗毛線 100g",
             needleNotes: "範例：5.0 mm 棒針 / 鉤針",
             decoderLine: SamplePattern.firstLine,
+            chartRows: SamplePattern.sampleChartRows,
             isSample: true
         )
         sample.updatedAt = Date()

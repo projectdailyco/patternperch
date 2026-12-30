@@ -7,6 +7,12 @@ import UIKit
 enum SamplePattern {
     static let projectName = "範例：羅紋圍巾 Sample Ribbed Scarf"
     static let fileName = "sample-pattern.pdf"
+    /// Sample Japanese chart rows (symbol ids) seeded into the sample project.
+    static let sampleChartRows: [[String]] = [
+        ["kusari","kusari","kusari","naga","naga","naga","kusari","koma","koma","hikinuki"],
+        ["koma","koma","koma-inc","koma","koma","koma-dec","koma","koma"],
+        ["omote-ami","omote-ami","ura-ami","ura-ami","kakeme","migi-ue","omote-ami","omote-ami"],
+    ]
     static let firstLine = "Row 2 (RS): k2, *p2, k2; rep from * 3 times, (k2tog, yo) x4 (22 sts)"
 
     static func makePDFData() -> Data {
@@ -15,6 +21,7 @@ enum SamplePattern {
         return renderer.pdfData { context in
             drawPage(context: context, pageRect: pageRect, lines: pageOne)
             drawPage(context: context, pageRect: pageRect, lines: pageTwo)
+            drawPage(context: context, pageRect: pageRect, lines: pageThree)
         }
     }
 
@@ -81,5 +88,33 @@ enum SamplePattern {
         "2. Go back to page 1 and tap k2tog.",
         "3. Press the big + counter; set a repeat reminder.",
         "4. Import your own pattern PDF from the project list.",
+    ]
+
+    private static let pageThree: [String] = [
+        "Japanese Chart — 編み図記号",
+        "## 日式記号和英文縮寫兩種都支援",
+        "下方的解碼區切到「日式記号」，",
+        "點記号一格一格排，馬上看針數。",
+        "",
+        "## かぎ針 鉤針",
+        "鎖編み oval = ch 鎖針",
+        "引き抜き編み dot = sl st 引拔針",
+        "細編み x = sc 短針",
+        "中長編み T = hdc 中長針",
+        "長編み T+1 slash = dc 長針",
+        "長々編み T+2 slashes = tr 長長針",
+        "根部相連 = 加針，頭部相連 = 減針",
+        "",
+        "## 棒針",
+        "表編み | = k 下針   裏編み - = p 上針",
+        "かけ目 circle = yo 掛線",
+        "右上2目一度 / = k2tog 右傾減針",
+        "左上2目一度 \\ = ssk 左傾減針",
+        "",
+        "## 範例段（已排好在解碼區）",
+        "1段: 鎖鎖鎖 長長長 鎖 細細 引抜",
+        "2段: 細細 加針 細細 減針 細細",
+        "3段: 表表 裏裏 かけ目 右上 表表",
+        "編み図由下往上讀。",
     ]
 }

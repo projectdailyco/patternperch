@@ -553,6 +553,21 @@ struct ProjectDetailView: View {
     // MARK: Decoder + notes
 
     private var decoderCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("織圖系統", selection: Binding(
+                get: { project.patternSystem },
+                set: { project.patternSystem = $0; persist() })) {
+                ForEach(PatternSystem.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityLabel("織圖系統：日式記号或英文縮寫，兩種都支援")
+
+            if project.patternSystem == .japanese {
+                JapaneseChartView(
+                    rows: Binding(get: { project.chartRows },
+                                  set: { project.chartRows = $0 }),
+                    onPersist: persist)
+            } else {
         StitchDecoderView(
             line: Binding(get: { project.decoderLine },
                           set: { project.decoderLine = $0; persist() }),
@@ -562,6 +577,8 @@ struct ProjectDetailView: View {
                 decoderSheet = DecoderSheetItem(token: token, line: project.decoderLine)
             }
         )
+            }
+        }
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
     }
