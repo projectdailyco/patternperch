@@ -1,0 +1,39 @@
+name: unpack
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack source archive
+        run: |
+          set -eux
+          test -f patternperch.zip
+          mkdir -p /tmp/unpack
+          unzip -o patternperch.zip -d /tmp/unpack
+          rm -rf /tmp/unpack/__MACOSX
+          find /tmp/unpack -name '.DS_Store' -delete
+          if [ ! -f /tmp/unpack/project.yml ]; then
+            found=$(find /tmp/unpack -maxdepth 3 -name project.yml -print -quit)
+            if [ -n "$found" ]; then
+              src=$(dirname "$found")
+              mkdir -p /tmp/flat
+              cp -a "$src"/. /tmp/flat/
+              rm -rf /tmp/unpack
+              mv /tmp/flat /tmp/unpack
+            fi
+          fi
+          cp -a /tmp/unpack/. .
+          rm -f patternperch.zip
+          rm -f .github/workflows/unpack.yml
+          rmdir .github/workflows .github 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          test -f project.yml
+          test -f codemagic.yaml
+          git commit -m "Unpack source files"
+          git push
